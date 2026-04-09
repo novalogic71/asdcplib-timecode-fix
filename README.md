@@ -1,5 +1,43 @@
 
-# AS-DCP Lib
+# AS-DCP Lib — Timecode & WAV Fix Fork
+
+> **This is a fork of [cinecert/asdcplib](https://github.com/cinecert/asdcplib) release 2.13.0**
+> with patches to restore timecode track support in AS-02 (IMF) MXF files
+> and fix audio static caused by misaligned WAV reads.
+
+## Changes from upstream (cinecert/asdcplib rel 2.13.0)
+
+### 1. AS-02 Timecode Track Creation (`src/AS_02_internal.h`)
+- `WriteAS02Header` now creates `TimecodeComponent` tracks in both
+  MaterialPackage and SourcePackage
+- The upstream code explicitly passed `0` (no timecode) to `AddSourceClip`;
+  this fork calls `derive_timecode_rate_from_edit_rate()` to produce a
+  valid rate (24, 25, 30, 48, 50, 60 fps, etc.)
+- Added an optional `TimecodeEditRate` parameter so callers can specify a
+  different rate for timecode than the clip edit rate (needed for PCM audio)
+
+### 2. AS-02 Timecode Duration Scaling (`src/AS_02_internal.h`)
+- Timecode track durations are tracked in a separate `m_TCDurationUpdateList`
+- `WriteAS02Footer` scales timecode durations by the ratio
+  `tc_edit_rate / clip_edit_rate`
+- Fixes incorrect timecode on PCM audio MXF files where the clip edit rate
+  (48000/1) differs from the timecode frame rate (24/1, 25/1, etc.)
+
+### 3. PCM Writer Timecode Passthrough (`src/AS_02_PCM.cpp`)
+- `SetSourceStream` now stores the caller-provided video edit rate and
+  passes it as `TimecodeEditRate` to `WriteAS02Header`
+- Previously the `edit_rate` parameter was received but completely ignored
+
+### 4. WAV Alignment Fix (`src/KM_platform.h`, `src/Wav.cpp`)
+- Applied the cinecert safe memory access fix using `Kumu::i2p` / `Kumu::cp2i`
+- Prevents misaligned pointer reads/writes that caused audio static at
+  the end of wrapped MXF audio tracks
+
+### 5. Compilation Fix (`src/MXF.h`)
+- Fixed `optional_container_property` missing `Copy` and `clear` methods
+  that prevented compilation
+
+---
 
 ## Introduction
 
